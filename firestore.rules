@@ -1,0 +1,18 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /grievances/{grievanceId} {
+      allow create: if request.resource.data.keys().hasAll([
+        'id', 'message', 'category', 'problem', 'location', 'districtName', 'urgency'
+      ])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 10000
+        && request.resource.data.category in ['Healthcare', 'Roads', 'Water', 'Education', 'Electricity', 'Internet', 'Transport']
+        && request.resource.data.urgency in ['High', 'Medium', 'Low'];
+      allow read: if true;
+      allow update, delete: if false;
+    }
+  }
+}
