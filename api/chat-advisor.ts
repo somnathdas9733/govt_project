@@ -12,30 +12,46 @@ interface VercelResponse extends ServerResponse {
 }
 
 async function parseBody(req: VercelRequest): Promise<Record<string, unknown>> {
-  if (req.body && typeof req.body === 'object') {
-    return req.body as Record<string, unknown>;
-  }
-  if (typeof req.body === 'string') {
-    try {
-      return JSON.parse(req.body);
-    } catch {
-      return {};
+  if (req.body) {
+    if (typeof req.body === 'object') return req.body as Record<string, unknown>;
+    if (typeof req.body === 'string') {
+      try {
+        return JSON.parse(req.body);
+      } catch {
+        return {};
+      }
     }
+  }
+
+  if (req.readableEnded || req.readable === false) {
+    return {};
   }
 
   return new Promise((resolve) => {
     let data = '';
+    const timer = setTimeout(() => {
+      try {
+        resolve(data ? JSON.parse(data) : {});
+      } catch {
+        resolve({});
+      }
+    }, 1500);
+
     req.on('data', (chunk) => {
       data += chunk;
     });
     req.on('end', () => {
+      clearTimeout(timer);
       try {
         resolve(data ? JSON.parse(data) : {});
       } catch {
         resolve({});
       }
     });
-    req.on('error', () => resolve({}));
+    req.on('error', () => {
+      clearTimeout(timer);
+      resolve({});
+    });
   });
 }
 

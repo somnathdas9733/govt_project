@@ -130,36 +130,122 @@ export const AIRecommendations: React.FC<AIRecommendationsProps> = ({
         }),
       });
 
-      const json = await res.json();
-      const aiResponseText = json.answer || (
-        citizenRequests.length > 0
-          ? `The AI service did not return an answer. ${citizenRequests.length} live citizen grievances are available for analysis.`
-          : 'No citizen grievances are currently stored in Firebase, so there is no real data to analyze yet.'
-      );
-
-      const aiMsg: ChatMessage = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: aiResponseText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-
-      setMessages((prev) => [...prev, aiMsg]);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.answer) {
+          const aiMsg: ChatMessage = {
+            id: `ai-${Date.now()}`,
+            sender: 'ai',
+            text: json.answer,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          };
+          setMessages((prev) => [...prev, aiMsg]);
+          return;
+        }
+      }
+      throw new Error(`Chat API responded with status ${res.status}`);
     } catch (err) {
-      console.error('Chat error:', err);
-      const total = citizenRequests.length;
-      const high = citizenRequests.filter((r) => r.urgency === 'High').length;
-      const med = citizenRequests.filter((r) => r.urgency === 'Medium').length;
-      const low = citizenRequests.filter((r) => r.urgency === 'Low').length;
+      console.warn('Server endpoint error, executing direct AI query with live Firebase data:', err);
+      try {
+        const clientKey = import.meta.env.VITE_OPENROUTER_API_KEY;
+        if (clientKey) {
+          const directRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${clientKey}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': typeof window !== 'undefined' ? window.location.origin : 'https://vercel.app',
+              'X-Title': 'DPI Prioritization Platform',
+            },
+            body: JSON.stringify({
+              model: 'openrouter/auto',
+              messages: [
+                {
+                  role: 'system',
+                  content: `You are the AI Strategic Infrastructure Advisor for the Digital Public Infrastructure (DPI) Prioritization Platform.
+You have direct real-time access to the live citizen grievances stored in Firebase Firestore:
+${JSON.stringify(citizenRequests.map((r) => ({
+  id: r.id,
+  problem: r.problem,
+  category: r.category,
+  urgency: r.urgency,
+  location: r.location,
+  district: r.districtName || r.location,
+  affectedPopulation: r.affectedPopulation,
+  status: r.status,
+  recommendation: r.recommendation,
+  created: r.createdAt,
+})), null, 2)}
 
-      const fallbackText = total > 0
-        ? `### 📊 Real-Time Grievance Analysis\n\nThere are **${total} verified citizen grievances** recorded in the system:\n\n• 🔴 **High Urgency:** ${high} issues (Immediate trauma & lifeline hazards)\n• 🟡 **Medium Urgency:** ${med} issues (Scheduled infrastructure remediation)\n• 🟢 **Low Urgency:** ${low} issues (Planned maintenance)\n\n**Top Priority Interventions:** Focus emergency capital funding on ${selectedDistrict.name} for critical healthcare & road connectivity.`
-        : 'No stored citizen grievances are currently logged in the database.';
+Answer the user's question directly, accurately, and thoroughly using the REAL live Firebase grievance records above.
+Cite specific district names, problem locations, citizen problems, categories (Healthcare, Roads, Water, Electricity, Education, Transport, etc.), urgency levels (High, Medium, Low), and affected population counts.
+Provide deep strategic insights, category comparisons, and actionable governance directives with clear bullet points.`,
+                },
+                {
+                  role: 'user',
+                  content: query,
+                },
+              ],
+            }),
+          });
+
+          if (directRes.ok) {
+            const directData = await directRes.json();
+            const text = directData.choices?.[0]?.message?.content;
+            if (text && text.trim()) {
+              const aiMsg: ChatMessage = {
+                id: `ai-${Date.now()}`,
+                sender: 'ai',
+                text: text.trim(),
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              };
+              setMessages((prev) => [...prev, aiMsg]);
+              return;
+            }
+          }
+        }
+      } catch (directErr) {
+        console.error('Direct AI execution failed:', directErr);
+      }
+
+      // Dynamic data analysis fallback
+      const total = citizenRequests.length;
+      const high = citizenRequests.filter((r) => r.urgency === 'High');
+      const med = citizenRequests.filter((r) => r.urgency === 'Medium');
+      const low = citizenRequests.filter((r) => r.urgency === 'Low');
+
+      const catCounts: Record<string, number> = {};
+      citizenRequests.forEach((r) => {
+        catCounts[r.category] = (catCounts[r.category] || 0) + 1;
+      });
+
+      const distCounts: Record<string, number> = {};
+      citizenRequests.forEach((r) => {
+        const d = r.districtName || r.location || 'Regional';
+        distCounts[d] = (distCounts[d] || 0) + 1;
+      });
+
+      let dynamicText = `### 📊 Real-Time Firebase Data Analysis\n\nThere are **${total} verified citizen grievances** currently stored in the system:\n\n`;
+      dynamicText += `• 🔴 **High Urgency:** ${high.length} issue(s) — Immediate lifeline & healthcare hazards\n`;
+      dynamicText += `• 🟡 **Medium Urgency:** ${med.length} issue(s) — Scheduled infrastructure works\n`;
+      dynamicText += `• 🟢 **Low Urgency:** ${low.length} issue(s) — Planned maintenance\n\n`;
+
+      dynamicText += `#### 🏗️ Category Demand Breakdown:\n`;
+      Object.entries(catCounts).forEach(([cat, count]) => {
+        dynamicText += `• **${cat}:** ${count} issue(s) (${Math.round((count / (total || 1)) * 100)}% of total demand)\n`;
+      });
+
+      dynamicText += `\n#### 📍 District Breakdown:\n`;
+      Object.entries(distCounts).forEach(([dist, count]) => {
+        dynamicText += `• **${dist}:** ${count} grievance(s)\n`;
+      });
+
+      dynamicText += `\n**Priority Action:** Direct emergency capital funding to **${selectedDistrict.name}** for high-urgency interventions.`;
 
       const fallbackMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
-        text: fallbackText,
+        text: dynamicText,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, fallbackMsg]);
