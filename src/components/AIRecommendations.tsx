@@ -1,22 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Sparkles, 
   Send, 
   Mic, 
   MicOff, 
   Bot, 
   User, 
-  ArrowRight,
-  MessageSquarePlus,
-  HelpCircle
+  ArrowRight
 } from 'lucide-react';
 import { CitizenRequest, DistrictData } from '../types';
 
 interface AIRecommendationsProps {
-  districts: DistrictData[];
+  districts?: DistrictData[];
   citizenRequests: CitizenRequest[];
   selectedDistrict: DistrictData;
-  onSelectDistrict: (district: DistrictData) => void;
+  onSelectDistrict?: (district: DistrictData) => void;
 }
 
 interface ChatMessage {
@@ -27,7 +24,6 @@ interface ChatMessage {
 }
 
 export const AIRecommendations: React.FC<AIRecommendationsProps> = ({
-  districts,
   citizenRequests,
   selectedDistrict,
 }) => {

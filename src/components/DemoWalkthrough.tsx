@@ -1,35 +1,25 @@
 import React, { useState } from 'react';
 import { 
-  Play, 
-  Pause, 
   RotateCcw, 
-  ArrowRight, 
   CheckCircle2, 
-  Sparkles, 
-  Languages, 
-  Flame, 
-  Building2, 
-  TrendingUp,
-  Cpu,
-  Layers,
-  ArrowLeft
+  Sparkles,
+  Languages,
+  ArrowLeft,
+  ArrowRight
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { DistrictData, CitizenRequest } from '../types';
+import { DistrictData } from '../types';
 
 interface DemoWalkthroughProps {
-  districts: DistrictData[];
   onTriggerDemoStep: (stepNumber: number) => void;
   onNavigateToTab: (tab: 'citizen' | 'dashboard' | 'recommendations') => void;
 }
 
 export const DemoWalkthrough: React.FC<DemoWalkthroughProps> = ({
-  districts,
   onTriggerDemoStep,
   onNavigateToTab,
 }) => {
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   const steps = [
     {

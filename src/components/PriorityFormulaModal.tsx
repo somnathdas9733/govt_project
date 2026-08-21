@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Calculator, HelpCircle, CheckCircle2, Flame, Users, Layers, DollarSign } from 'lucide-react';
+import { X, Calculator, Flame, Users, Layers, DollarSign } from 'lucide-react';
 
 interface PriorityFormulaModalProps {
   isOpen: boolean;

@@ -3,16 +3,11 @@ import {
   Users, 
   CheckCircle2, 
   MapPin, 
-  Activity, 
   Flame, 
-  Building2, 
-  TrendingUp, 
   Sparkles, 
   ChevronDown, 
   Search,
-  Clock, 
-  ShieldCheck, 
-  HelpCircle
+  ShieldCheck
 } from 'lucide-react';
 import { DistrictData, CitizenRequest, CategoryType } from '../types';
 import statesDataJson from '../states-and-districts.json';

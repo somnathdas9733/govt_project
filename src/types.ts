@@ -90,34 +90,3 @@ export interface AIAnalysisResult {
   govt_reply?: string;
 }
 
-export interface AIExecutiveBriefing {
-  districtId: string;
-  districtName: string;
-  priorityLevel: 'HIGH' | 'MEDIUM' | 'LOW';
-  priorityScore: number;
-  topCategory: string;
-  mainProblem: string;
-  citizenRequestsCount: number;
-  estimatedAffectedPopulation: string;
-  infrastructureScore: number;
-  recommendation: string;
-  reason: string;
-  strategicActions: string[];
-  suggestedBudgetCr: number;
-  roiImpact: string;
-  generatedAt: string;
-}
-
-export interface LanguageOption {
-  code: string;
-  name: string;
-  nativeName: string;
-  flag: string;
-  samplePhrases: {
-    label: string;
-    text: string;
-    category: CategoryType;
-    districtId: string;
-    locationName: string;
-  }[];
-}

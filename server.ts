@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
+import { getOpenRouterKey, generateWithModelFallback } from "./api/_ai";
 
 dotenv.config();
 
@@ -10,56 +11,6 @@ const PORT = Number(process.env.PORT || 3000);
 
 app.use(express.json({ limit: "10mb" }));
 
-// Server-side Gemini client initialization (lazy / safe)
-const AI_MODELS = (process.env.OPENROUTER_MODELS || 'openai/gpt-oss-20b:free,google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free,z-ai/glm-5.2:free,liquid/lfm-2.5-2.6b:free')
-  .split(',')
-  .map((model) => model.trim())
-  .filter(Boolean);
-
-function getOpenRouterKey(): string | undefined {
-  return process.env.OPENROUTER_API_KEY;
-}
-
-async function generateWithModelFallback(
-  apiKey: string,
-  contents: string,
-  config?: Record<string, unknown>
-) {
-  let lastError: unknown;
-
-  for (const model of AI_MODELS) {
-    try {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
-          'X-Title': 'DPI Prioritization Platform',
-        },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'user', content: contents }],
-          ...(config?.responseMimeType === 'application/json'
-            ? { response_format: { type: 'json_object' } }
-            : {}),
-        }),
-      });
-      if (!response.ok) {
-        throw new Error(`OpenRouter ${response.status}: ${await response.text()}`);
-      }
-      const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
-      const text = data.choices?.[0]?.message?.content;
-      if (!text) throw new Error('OpenRouter returned an empty response.');
-      return { response: { text }, model };
-    } catch (error) {
-      lastError = error;
-      console.error(`AI model ${model} failed; trying the next model.`);
-    }
-  }
-
-  throw lastError || new Error('No AI model is configured.');
-}
 
 // -------------------------------------------------------------
 // API Endpoints
@@ -242,101 +193,6 @@ Extract the following structured JSON output:
   };
 
   return res.json({ success: true, data: fallbackData, engine: "local-heuristic" });
-});
-
-// Endpoint: AI Executive Briefing Generator for District Priority
-app.post("/api/generate-briefing", async (req, res) => {
-  const { district, priorityScore, topCategory } = req.body;
-
-  if (!district) {
-    return res.status(400).json({ error: "District data is required." });
-  }
-
-  const apiKey = getOpenRouterKey();
-
-  if (apiKey) {
-    try {
-      const prompt = `You are the Chief AI Strategic Advisor for a BRICS Regional Development Board.
-Generate an official executive development briefing for:
-District: ${district.name} (${district.region})
-Population: ${district.population.toLocaleString()}
-Overall Priority Score: ${priorityScore || 92}/100 (HIGH CRITICAL PRIORITY)
-Primary Infrastructure Gap Category: ${topCategory || "Healthcare"}
-
-District Infrastructure Indexes (0-100 scale, lower is worse):
-- Road Index: ${district.roadIndex}/100
-- Healthcare Index: ${district.healthcareIndex}/100
-- Water Index: ${district.waterIndex}/100
-- Education Index: ${district.educationIndex}/100
-- Electricity Index: ${district.electricityIndex}/100
-- Internet Index: ${district.internetIndex}/100
-- Current Budget Allocated: ₹${district.investmentCr} Cr
-- Verified Citizen Demands: ${district.citizenRequests} logged complaints
-
-Generate structured JSON matching this exact format:
-{
-  "districtId": "${district.id}",
-  "districtName": "${district.name}",
-  "priorityLevel": "HIGH",
-  "priorityScore": ${priorityScore || 94},
-  "topCategory": "${topCategory || "Healthcare"}",
-  "mainProblem": "Precise summary of primary infrastructure deficit (e.g. Severe Healthcare Infrastructure Deficit)",
-  "citizenRequestsCount": ${district.citizenRequests},
-  "estimatedAffectedPopulation": "~${district.population.toLocaleString()}",
-  "infrastructureScore": ${district.healthcareIndex || 30},
-  "recommendation": "Executive 2-sentence policy directive on what facility or road to build immediately",
-  "reason": "Clear analytical rationale (High citizen demand + low ${topCategory} index (${district.healthcareIndex}/100) + high population density with underfunded budget).",
-  "strategicActions": [
-    "Action item 1: Fast-track 150-bed sub-divisional healthcare complex",
-    "Action item 2: Deploy 4 mobile telemetry ambulance units",
-    "Action item 3: Sanction ₹35 Cr supplementary infrastructure bond"
-  ],
-  "suggestedBudgetCr": 45,
-  "roiImpact": "Directly reduces emergency transit latency from 30km to under 8km for 900k citizens."
-}`;
-
-      const { response, model } = await generateWithModelFallback(apiKey, prompt, {
-        responseMimeType: "application/json",
-      });
-
-      const parsed = JSON.parse(response.text || "{}");
-      return res.json({
-        success: true,
-        data: {
-          ...parsed,
-          generatedAt: new Date().toLocaleTimeString(),
-        },
-        engine: model,
-      });
-    } catch (err: any) {
-      console.error("Gemini briefing error, using fallback:", err?.message);
-    }
-  }
-
-  // Benchmark Fallback matching Page 6 & 7 of the specification
-  const fallbackBriefing = {
-    districtId: district.id,
-    districtName: district.name,
-    priorityLevel: "HIGH",
-    priorityScore: priorityScore || 94,
-    topCategory: topCategory || "Healthcare",
-    mainProblem: "Healthcare infrastructure gap & acute emergency coverage deficit",
-    citizenRequestsCount: district.citizenRequests || 1842,
-    estimatedAffectedPopulation: `~${(district.population || 900000).toLocaleString()}`,
-    infrastructureScore: district.healthcareIndex || 30,
-    recommendation: "Prioritize development of a healthcare facility and emergency medical infrastructure.",
-    reason: "High citizen demand + low healthcare infrastructure score + high population density.",
-    strategicActions: [
-      "Commission 100-bed secondary trauma hospital in Haldia Central",
-      "Establish 3 rural primary health clinics (PHCs) with all-weather road links",
-      "Allocate ₹42 Cr under BRICS Public Infrastructure Fast-Track Grant",
-    ],
-    suggestedBudgetCr: 42,
-    roiImpact: "Directly solves emergency medical transit barrier for 900,000 citizens within 6 months.",
-    generatedAt: new Date().toLocaleTimeString(),
-  };
-
-  return res.json({ success: true, data: fallbackBriefing, engine: "local-heuristic" });
 });
 
 // Endpoint: Interactive Policy Advisor Q&A

@@ -4,15 +4,11 @@ import {
   MessageSquarePlus, 
   LayoutDashboard, 
   Sparkles, 
-  Globe2, 
   User, 
   LogOut, 
-  LogIn, 
   ShieldCheck, 
   CheckCircle2, 
-  X,
-  Radio,
-  Cpu
+  X
 } from 'lucide-react';
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, User as FirebaseUser } from 'firebase/auth';
 import { firebaseAuth } from '../firebase';
@@ -28,12 +24,9 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   setActiveTab,
   newRequestsCount,
-  aiOnline,
 }) => {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [userRole, setUserRole] = useState<'citizen' | 'guest'>('citizen');
-  const [citizenName, setCitizenName] = useState('Rahul Sharma');
-  const [citizenAadhaar, setCitizenAadhaar] = useState('XXXX-XXXX-4812');
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
