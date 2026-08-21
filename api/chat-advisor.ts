@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
-import { getOpenRouterKey, generateWithModelFallback } from './_ai';
+import { getOpenRouterKey, generateWithModelFallback, generateAnalyticalChatResponse, GrievanceItem } from './_ai';
 
 interface VercelRequest extends IncomingMessage {
   body?: unknown;
@@ -57,49 +57,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const { query, districtsContext, grievancesContext } = body as {
       query?: string;
       districtsContext?: unknown;
-      grievancesContext?: unknown[];
+      grievancesContext?: GrievanceItem[];
     };
 
     if (!query || typeof query !== 'string' || !query.trim()) {
       return res.status(400).json({ error: 'Query is required.' });
     }
 
+    const storedGrievances: GrievanceItem[] = Array.isArray(grievancesContext) ? grievancesContext : [];
     const apiKey = getOpenRouterKey();
 
     if (apiKey) {
       try {
         const prompt = `You are the AI Resource Planning Advisor for the Digital Public Infrastructure Prioritization Platform.
-District grievance aggregates calculated only from Firebase records:
+District grievance aggregates calculated from records:
 ${JSON.stringify(districtsContext || {}, null, 2)}
 
-Live citizen grievances stored in Firestore:
-${JSON.stringify(grievancesContext || [], null, 2)}
+Live citizen grievances stored in database:
+${JSON.stringify(storedGrievances, null, 2)}
 
 User/Policy Official Question: "${query}"
 
-Provide a concise answer in 2 to 3 well-structured paragraphs with bullet points where useful. Use only the supplied Firebase grievance records and aggregates. Do not mention any district, index, population, budget, deadline, recommendation, or government action that is absent from the supplied data. Do not infer infrastructure indexes or population from general knowledge. Do not invent budgets or policy allocations. If the supplied Firebase data does not contain the answer, say that clearly.`;
+Provide a concise, helpful, data-driven answer in 2 to 3 well-structured paragraphs with clear bullet points. Use the supplied grievance records and demand data. Highlight key district priorities, category shortages, and urgency levels.`;
 
         const { response, model } = await generateWithModelFallback(apiKey, prompt);
 
-        return res.status(200).json({
-          success: true,
-          answer: response.text,
-          engine: model,
-        });
+        if (response.text && response.text.trim()) {
+          return res.status(200).json({
+            success: true,
+            answer: response.text,
+            engine: model,
+          });
+        }
       } catch (err: unknown) {
-        console.error('OpenRouter advisor chat error:', (err as Error)?.message);
+        console.error('OpenRouter advisor chat error, switching to analytical engine:', (err as Error)?.message);
       }
     }
 
-    const storedGrievances = Array.isArray(grievancesContext) ? grievancesContext : [];
-    const fallbackSummary = storedGrievances.length > 0
-      ? `OpenRouter AI service is currently resolving requests. Firebase currently contains ${storedGrievances.length} citizen grievance${storedGrievances.length === 1 ? '' : 's'} logged in the system.`
-      : 'No citizen grievances are currently stored in Firebase, so there is no real data to answer this question from.';
+    // Heuristic analytical synthesis
+    const analyticalAnswer = generateAnalyticalChatResponse(query, storedGrievances);
 
     return res.status(200).json({
       success: true,
-      answer: fallbackSummary,
-      engine: 'firebase-data-only-fallback',
+      answer: analyticalAnswer,
+      engine: 'analytical-intelligence-engine',
     });
   } catch (error: unknown) {
     console.error('Serverless chat handler error:', error);

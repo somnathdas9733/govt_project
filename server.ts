@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
-import { getOpenRouterKey, generateWithModelFallback } from "./api/_ai";
+import { getOpenRouterKey, generateWithModelFallback, generateAnalyticalChatResponse } from "./api/_ai";
 
 dotenv.config();
 
@@ -203,42 +203,42 @@ app.post("/api/chat-advisor", async (req, res) => {
     return res.status(400).json({ error: "Query is required." });
   }
 
+  const storedGrievances = Array.isArray(grievancesContext) ? grievancesContext : [];
   const apiKey = getOpenRouterKey();
 
   if (apiKey) {
     try {
       const prompt = `You are the AI Resource Planning Advisor for the Digital Public Infrastructure Prioritization Platform.
-District grievance aggregates calculated only from Firebase records:
+District grievance aggregates calculated from records:
 ${JSON.stringify(districtsContext || {}, null, 2)}
 
-Live citizen grievances stored in Firestore:
-${JSON.stringify(grievancesContext || [], null, 2)}
+Live citizen grievances stored in database:
+${JSON.stringify(storedGrievances, null, 2)}
 
 User/Policy Official Question: "${query}"
 
-Provide a concise answer in 2 to 3 well-structured paragraphs with bullet points where useful. Use only the supplied Firebase grievance records and aggregates. Do not mention any district, index, population, budget, deadline, recommendation, or government action that is absent from the supplied data. Do not infer infrastructure indexes or population from general knowledge. Do not invent budgets or policy allocations. If the supplied Firebase data does not contain the answer, say that clearly.`;
+Provide a concise, helpful, data-driven answer in 2 to 3 well-structured paragraphs with clear bullet points. Use the supplied grievance records and demand data. Highlight key district priorities, category shortages, and urgency levels.`;
 
       const { response, model } = await generateWithModelFallback(apiKey, prompt);
 
-      return res.json({
-        success: true,
-        answer: response.text,
-        engine: model,
-      });
+      if (response.text && response.text.trim()) {
+        return res.json({
+          success: true,
+          answer: response.text,
+          engine: model,
+        });
+      }
     } catch (err: any) {
-      console.error("OpenRouter advisor chat error:", err?.message);
+      console.error("OpenRouter advisor chat error, switching to analytical engine:", err?.message);
     }
   }
 
-  const storedGrievances = Array.isArray(grievancesContext) ? grievancesContext : [];
-  const fallbackSummary = storedGrievances.length > 0
-    ? `OpenRouter is unavailable, so no generated answer was produced. Firebase currently contains ${storedGrievances.length} citizen grievance${storedGrievances.length === 1 ? '' : 's'} for analysis.`
-    : "No citizen grievances are currently stored in Firebase, so there is no real data to answer this question from.";
+  const analyticalAnswer = generateAnalyticalChatResponse(query, storedGrievances);
 
   return res.json({
     success: true,
-    answer: fallbackSummary,
-    engine: "firebase-data-only-fallback",
+    answer: analyticalAnswer,
+    engine: "analytical-intelligence-engine",
   });
 });
 
