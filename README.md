@@ -4,6 +4,8 @@ A citizen grievance platform for collecting public infrastructure problems, anal
 
 Citizens can submit grievances about roads, healthcare, water, education, electricity, internet, and transport. Submitted grievances are stored in Firebase and reflected in the live district dashboard and AI advisor.
 
+##GrowthX : 4SY49A
+
 ## Features
 
 - Citizen grievance submission with state and district selection.
@@ -84,4 +86,3 @@ For Vercel deployment:
 
 Keep `OPENROUTER_API_KEY` server-side. Firebase web configuration values use the `VITE_FIREBASE_` prefix and are intended for the browser; Firestore Security Rules protect the stored data.
 
-#4SY49A
