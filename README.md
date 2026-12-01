@@ -83,3 +83,5 @@ For Vercel deployment:
 3. Deploy the project.
 
 Keep `OPENROUTER_API_KEY` server-side. Firebase web configuration values use the `VITE_FIREBASE_` prefix and are intended for the browser; Firestore Security Rules protect the stored data.
+
+#4SY49A
